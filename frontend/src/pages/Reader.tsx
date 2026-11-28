@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type Page, type Segment } from '../api'
+import WordPopup from '../components/WordPopup'
 
 const SIZES = [100, 200, 300, 500, 800]
 const SIZE_KEY = 'hangul.wordsPerPage'
@@ -19,12 +20,16 @@ export default function Reader() {
   const [size, setSize] = useState(loadSize)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
+  // The clicked word: which segment, its place on the page (key), and its element (to position the popup).
+  const [selected, setSelected] = useState<{ key: string; segment: Segment; anchor: HTMLElement } | null>(null)
+  const closePopup = useCallback(() => setSelected(null), [])
 
   const load = useCallback(
     async (where: { page?: number; at?: number }, pageSize: number) => {
       try {
         const next = await api.getPage(id, pageSize, where)
         setPage(next)
+        setSelected(null)
         setError(null)
         window.scrollTo(0, 0)
         api.savePosition(id, next.start).catch(() => {}) // losing the bookmark isn't worth an error
@@ -87,7 +92,17 @@ export default function Reader() {
       <article lang="ko">
         {page.paragraphs.map((segments, i) => (
           <p key={`${page.start}-${i}`}>
-            {segments.map((s, j) => <SegmentView key={j} segment={s} />)}
+            {segments.map((s, j) => {
+              const key = `${i}-${j}`
+              return (
+                <SegmentView
+                  key={j}
+                  segment={s}
+                  selected={selected?.key === key}
+                  onSelect={(anchor) => setSelected({ key, segment: s, anchor })}
+                />
+              )
+            })}
           </p>
         ))}
       </article>
@@ -97,12 +112,26 @@ export default function Reader() {
         <span className="muted">Page {page.page + 1} of {page.page_count}</span>
         <button onClick={() => go(1)} disabled={page.page === page.page_count - 1}>Next →</button>
       </nav>
+
+      {selected && <WordPopup segment={selected.segment} anchor={selected.anchor} onClose={closePopup} />}
     </main>
   )
 }
 
-function SegmentView({ segment }: { segment: Segment }) {
+interface SegmentProps {
+  segment: Segment
+  selected: boolean
+  onSelect: (anchor: HTMLElement) => void
+}
+
+function SegmentView({ segment, selected, onSelect }: SegmentProps) {
   if (segment.kind !== 'word') return <>{segment.text}</>
-  const title = segment.lemmas?.map((l) => l.lemma).join(', ')
-  return <span className={`w w-${segment.status}`} title={title}>{segment.text}</span>
+  return (
+    <span
+      className={`w w-${segment.status}${selected ? ' w-selected' : ''}`}
+      onClick={(e) => onSelect(e.currentTarget)}
+    >
+      {segment.text}
+    </span>
+  )
 }

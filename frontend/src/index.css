@@ -103,6 +103,28 @@ textarea { resize: vertical; }
 .w-new { background: var(--new); }
 .w-new:hover { background: var(--new-hover); }
 .w-learning { background: var(--learning); }
+.w { cursor: pointer; }
+.w-selected { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+.popup {
+  position: absolute;
+  z-index: 10;
+  min-width: 12rem;
+  max-width: min(22rem, calc(100vw - 16px));
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.18);
+  padding: 0.6rem 0.8rem;
+  line-height: 1.5;
+}
+.popup p { margin: 0.4rem 0 0; }
+.popup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
+.popup-word { font-size: 1.3rem; font-weight: 700; }
+.popup-lemmas { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.badge { font-size: 0.8rem; border-radius: 4px; padding: 0 0.35rem; border: 1px solid var(--border); }
+.badge-new { background: var(--new); }
+.badge-learning { background: var(--learning); }
 
 .pager {
   display: flex;
