@@ -43,7 +43,7 @@ hangul/
   - With no key or no network, fall back to manual entry of the meaning instead of failing.
 
 ## Data model (SQLite)
-- `texts(id, title, source, body, current_page, created_at)`
+- `texts(id, title, source, body, position, created_at)`. `position` is the index of the first chunk on your current page, not a page number, because page size is adjustable.
 - `words(id, kind[word|phrase], lemma, pos, status[new|learning|known|ignored], meaning, notes, created_at, updated_at)`. Unique on (kind, lemma, pos). A `phrase` is a saved multi-word highlight; its lemma is the normalized text.
 - `contexts(id, word_id, text_id, surface, sentence)`: sentences where a word was met. These feed the cloze cards.
 - `grammar_points(id, pattern, explanation, example)`, e.g. `-거든요`.
@@ -71,7 +71,10 @@ hangul/
 One commit each, asking before each commit.
 
 1. **Scaffold:** `git init`, uv backend, Vite frontend, `.gitignore`, a README covering how to run it.
-2. **Library + Reader:** paste text or upload `.txt` / `.pdf` (PyMuPDF), split into pages, render words colored by status.
+2. **Library + Reader:** paste text or upload `.txt` / `.pdf` (PyMuPDF), preview it, then save. The reader renders words colored by status: a subtle tint for new, yellow for learning, plain for known.
+   - **Paging:** the text is cut into chunks: whole paragraphs, with paragraphs over 100 words split at sentence boundaries. Chunks are then packed into pages up to a **words-per-page setting** you can change in the reader (100–800, default 300).
+   - **Position:** the chunk index is saved as your position, so changing the page size keeps your place.
+   - **Tokenizing:** Kiwi runs when a page is opened, so colors always reflect your current word statuses.
 3. **Lookup + save:**
    - Clicking a word or highlighting a span opens the Claude popup.
    - **Save** sets the word to *learning*, stores the sentence and creates its cards.

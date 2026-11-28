@@ -5,6 +5,8 @@ description = "Backend for the Hangul Korean reading app"
 requires-python = ">=3.12"
 dependencies = [
     "fastapi[standard]>=0.165.0",
+    "kiwipiepy>=0.25.1",
+    "pymupdf>=2.2",
 ]
 
 [dependency-groups]
@@ -15,3 +17,7 @@ dev = [
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = ["."]
+filterwarnings = [
+    # Emitted by PyMuPDF's generated bindings, not our code.
+    "ignore:builtin type .*:DeprecationWarning",
+]

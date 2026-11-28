@@ -1,0 +1,68 @@
+"""SQLite connection and schema migrations."""
+
+import os
+import sqlite3
+from collections.abc import Iterator
+from pathlib import Path
+
+DEFAULT_DB = Path(__file__).resolve().parents[2] / "data" / "hangul.db"
+
+# Each entry is one migration; never edit an entry once committed, append a new one.
+MIGRATIONS = [
+    """
+    CREATE TABLE texts (
+        id INTEGER PRIMARY KEY,
+        title TEXT NOT NULL,
+        source TEXT,
+        body TEXT NOT NULL,
+        word_count INTEGER NOT NULL,
+        position INTEGER NOT NULL DEFAULT 0,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    CREATE TABLE words (
+        id INTEGER PRIMARY KEY,
+        kind TEXT NOT NULL DEFAULT 'word' CHECK (kind IN ('word', 'phrase')),
+        lemma TEXT NOT NULL,
+        pos TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL DEFAULT 'new'
+            CHECK (status IN ('new', 'learning', 'known', 'ignored')),
+        meaning TEXT,
+        notes TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (kind, lemma, pos)
+    );
+    """,
+]
+
+
+def db_path() -> Path:
+    return Path(os.environ.get("HANGUL_DB", DEFAULT_DB))
+
+
+def connect(path: Path | None = None) -> sqlite3.Connection:
+    path = path or db_path()
+    path.parent.mkdir(parents=True, exist_ok=True)
+    # FastAPI may run a dependency and its endpoint on different threads.
+    conn = sqlite3.connect(path, check_same_thread=False)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    migrate(conn)
+    return conn
+
+
+def migrate(conn: sqlite3.Connection) -> None:
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    for number, script in enumerate(MIGRATIONS[version:], start=version + 1):
+        conn.executescript(script)
+        conn.execute(f"PRAGMA user_version = {number}")
+    conn.commit()
+
+
+def get_db() -> Iterator[sqlite3.Connection]:
+    """FastAPI dependency: one connection per request."""
+    conn = connect()
+    try:
+        yield conn
+    finally:
+        conn.close()

@@ -1,24 +1,18 @@
-import { useEffect, useState } from 'react'
-
-type Status = 'checking' | 'ok' | 'down'
+import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
+import Library from './pages/Library'
+import Reader from './pages/Reader'
 
 export default function App() {
-  const [backend, setBackend] = useState<Status>('checking')
-
-  useEffect(() => {
-    fetch('/api/health')
-      .then((r) => (r.ok ? r.json() : Promise.reject()))
-      .then(() => setBackend('ok'))
-      .catch(() => setBackend('down'))
-  }, [])
-
   return (
-    <main>
-      <h1>한글</h1>
-      <p>Reading &amp; review</p>
-      <p className={`status status-${backend}`}>
-        Backend: {backend === 'checking' ? 'checking…' : backend === 'ok' ? 'connected' : 'not reachable'}
-      </p>
-    </main>
+    <BrowserRouter>
+      <header className="topbar">
+        <Link to="/" className="brand">한글</Link>
+      </header>
+      <Routes>
+        <Route path="/" element={<Library />} />
+        <Route path="/read/:id" element={<Reader />} />
+        <Route path="*" element={<main><p>Page not found. <Link to="/">Back to library</Link></p></main>} />
+      </Routes>
+    </BrowserRouter>
   )
 }
