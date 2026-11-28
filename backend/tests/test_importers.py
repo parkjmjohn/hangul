@@ -2,7 +2,7 @@ import unicodedata
 
 import pytest
 
-from app.importers import TextImportError, decode_txt, extract_pdf, normalize
+from app.importers import TextImportError, _page_blocks, decode_txt, extract_pdf, normalize
 from tests.conftest import make_pdf
 
 
@@ -84,3 +84,54 @@ class TestExtractPdf:
     def test_password_protected_rejected(self):
         with pytest.raises(TextImportError, match="password-protected"):
             extract_pdf(make_pdf(["비밀이다."], encrypt=True))
+
+
+# Distinct page texts without digits (digits are ignored when comparing headers).
+LONG_STORY = [f"{n} 쪽 본문이다." for n in "첫째 둘째 셋째 넷째 다섯째 여섯째 일곱째 여덟째 아홉째 열째".split()]
+STORY = LONG_STORY[:5]
+
+
+class TestPdfHeadersAndFooters:
+    def test_repeated_footer_dropped(self):
+        pdf = make_pdf(*[[s, "Free eBooks at Example.com"] for s in STORY])
+        assert extract_pdf(pdf) == "\n\n".join(STORY)
+
+    def test_footer_with_changing_page_number_dropped(self):
+        pdf = make_pdf(*[[f"운수 좋은 날 · {n + 10}", s] for n, s in enumerate(STORY)])
+        assert extract_pdf(pdf) == "\n\n".join(STORY)
+
+    def test_icon_font_page_number_dropped(self):
+        pdf = make_pdf(*[[s, f" Free eBooks"] for s in STORY])
+        assert extract_pdf(pdf) == "\n\n".join(STORY)
+
+    def test_alternating_headers_dropped(self):
+        headers = ["The Great Gatsby", "Free eBooks at Example.com"]
+        pdf = make_pdf(*[[s, headers[n % 2]] for n, s in enumerate(LONG_STORY)])
+        assert extract_pdf(pdf) == "\n\n".join(LONG_STORY)
+
+    def test_repeated_text_mid_page_kept(self):
+        pdf = make_pdf(*[[s, "그래서 말했다.", f"{s} 끝."] for s in STORY])
+        assert extract_pdf(pdf).count("그래서 말했다.") == 5
+
+    def test_short_pdf_keeps_its_last_lines(self):
+        pdf = make_pdf(["첫 쪽이다.", "끝."], ["둘째 쪽이다.", "끝."])
+        assert extract_pdf(pdf) == "첫 쪽이다.\n\n끝.\n\n둘째 쪽이다.\n\n끝."
+
+
+class TestPdfLineJoining:
+    @pytest.mark.parametrize(
+        "block, expected",
+        [
+            ("I was in-\nclined to stay.", "I was inclined to stay."),
+            ("the pre-\nWar years.", "the pre-War years."),
+            ("unsought—\nfrequently.", "unsought—frequently."),
+            ("서울-\n부산 기차다.", "서울-부산 기차다."),
+            ("그날 아침\n비가 왔다.", "그날 아침 비가 왔다."),
+        ],
+    )
+    def test_lines_joined(self, block, expected):
+        assert extract_pdf(make_pdf([block])) == expected
+
+    def test_hyphenated_word_rejoined_across_page_break_and_footer(self):
+        pages = [["as my fa-", "Footer"], ["ther suggested.", "Footer"], ["More.", "Footer"]]
+        assert extract_pdf(make_pdf(*pages)) == "as my father suggested.\n\nMore."
