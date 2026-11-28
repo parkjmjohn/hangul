@@ -1,0 +1,25 @@
+:root {
+  font-family: 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  color: #1f2328;
+  background: #fafaf7;
+  line-height: 1.6;
+}
+
+body {
+  margin: 0;
+}
+
+main {
+  max-width: 40rem;
+  margin: 0 auto;
+  padding: 2rem 1rem;
+}
+
+.status-ok { color: #1a7f37; }
+.status-down { color: #cf222e; }
+
+@media (prefers-color-scheme: dark) {
+  :root { color: #e6edf3; background: #0d1117; }
+  .status-ok { color: #3fb950; }
+  .status-down { color: #f85149; }
+}

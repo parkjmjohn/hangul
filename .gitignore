@@ -1,0 +1,14 @@
+# Secrets
+.env
+
+# Local data (your texts, words and review history)
+data/*
+!data/.gitkeep
+
+# Python
+__pycache__/
+.venv/
+.pytest_cache/
+
+# OS
+.DS_Store
