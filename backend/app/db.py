@@ -33,6 +33,13 @@ MIGRATIONS = [
         UNIQUE (kind, lemma, pos)
     );
     """,
+    """
+    CREATE TABLE llm_cache (
+        key TEXT PRIMARY KEY,
+        response TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    """,
 ]
 
 
