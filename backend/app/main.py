@@ -1,6 +1,6 @@
 import sqlite3
 from pathlib import Path, PurePath
-from typing import Annotated
+from typing import Annotated, Literal
 
 import anthropic
 from dotenv import load_dotenv
@@ -217,23 +217,85 @@ def _segment_out(s: nlp.Segment, statuses: dict[nlp.Lemma, str]) -> dict:
 MAX_CONTEXT_CHARS = 600
 
 
-class LookupIn(BaseModel):
-    surface: str = Field(min_length=1, max_length=100)  # the word as written
+class WordAt(BaseModel):
+    """A word as written, and where it sits in its paragraph."""
+
+    surface: str = Field(min_length=1, max_length=100)
     paragraph: str = Field(min_length=1, max_length=50_000)
     offset: int = Field(ge=0)  # where `surface` starts in `paragraph`
+
+
+def _sentence(at: WordAt) -> str:
+    """The sentence containing the word, trimmed around it if it's very long."""
+    if not at.surface.strip():
+        raise HTTPException(422, "The word is empty.")
+    if at.paragraph[at.offset : at.offset + len(at.surface)] != at.surface:
+        raise HTTPException(422, "The word isn't at that position in the paragraph.")
+    start, end = paging.sentence_span(at.paragraph, at.offset)
+    if end - start > MAX_CONTEXT_CHARS:
+        half = (MAX_CONTEXT_CHARS - len(at.surface)) // 2
+        start = max(start, at.offset - half)
+        end = min(end, at.offset + len(at.surface) + half)
+    return at.paragraph[start:end].strip()
+
+
+class LookupIn(WordAt):
     hints: list[Annotated[str, Field(max_length=50)]] = Field(default=[], max_length=10)  # Kiwi's lemmas
 
 
 @app.post("/api/lookup")
 def lookup(body: LookupIn, db: Db, client: Claude) -> llm.Lookup:
-    if not body.surface.strip():
+    return llm.lookup(db, client, body.surface, _sentence(body), body.hints)
+
+
+class ContextIn(WordAt):
+    text_id: int
+
+
+class WordIn(BaseModel):
+    lemma: str = Field(min_length=1, max_length=50)
+    pos: llm.Pos
+    status: Literal["new", "learning", "known", "ignored"]
+    meaning: str | None = Field(default=None, max_length=500)
+    details: llm.Lookup | None = None  # Claude's explanation, stored when saving
+    context: ContextIn | None = None  # the sentence it was saved from
+
+
+class WordOut(BaseModel):
+    id: int
+    lemma: str
+    pos: str
+    status: str
+    meaning: str | None
+
+
+@app.put("/api/words")
+def put_word(body: WordIn, db: Db) -> WordOut:
+    """Create the word, or update its status. Meaning and details are kept unless new ones are sent."""
+    lemma = body.lemma.strip()
+    if not lemma:
         raise HTTPException(422, "The word is empty.")
-    if body.paragraph[body.offset : body.offset + len(body.surface)] != body.surface:
-        raise HTTPException(422, "The word isn't at that position in the paragraph.")
-    start, end = paging.sentence_span(body.paragraph, body.offset)
-    if end - start > MAX_CONTEXT_CHARS:
-        half = (MAX_CONTEXT_CHARS - len(body.surface)) // 2
-        start = max(start, body.offset - half)
-        end = min(end, body.offset + len(body.surface) + half)
-    sentence = body.paragraph[start:end].strip()
-    return llm.lookup(db, client, body.surface, sentence, body.hints)
+    sentence = None
+    if body.context:
+        _get_text(db, body.context.text_id)  # 404 if the text is gone
+        sentence = _sentence(body.context)
+
+    row = db.execute(
+        """
+        INSERT INTO words (kind, lemma, pos, status, meaning, details) VALUES ('word', ?, ?, ?, ?, ?)
+        ON CONFLICT (kind, lemma, pos) DO UPDATE SET
+            status = excluded.status,
+            meaning = COALESCE(excluded.meaning, meaning),
+            details = COALESCE(excluded.details, details),
+            updated_at = datetime('now')
+        RETURNING id, lemma, pos, status, meaning
+        """,
+        (lemma, body.pos, body.status, body.meaning, body.details and body.details.model_dump_json()),
+    ).fetchone()
+    if body.context:
+        db.execute(
+            "INSERT OR IGNORE INTO contexts (word_id, text_id, surface, sentence) VALUES (?, ?, ?, ?)",
+            (row["id"], body.context.text_id, body.context.surface, sentence),
+        )
+    db.commit()
+    return WordOut(**row)

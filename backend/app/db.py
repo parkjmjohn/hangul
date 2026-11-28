@@ -40,6 +40,20 @@ MIGRATIONS = [
         created_at TEXT NOT NULL DEFAULT (datetime('now'))
     );
     """,
+    """
+    -- Claude's full explanation (JSON), for the Words page and review cards.
+    ALTER TABLE words ADD COLUMN details TEXT;
+    -- Sentences a saved word was met in; cloze cards are made from these.
+    CREATE TABLE contexts (
+        id INTEGER PRIMARY KEY,
+        word_id INTEGER NOT NULL REFERENCES words(id) ON DELETE CASCADE,
+        text_id INTEGER REFERENCES texts(id) ON DELETE SET NULL,
+        surface TEXT NOT NULL,
+        sentence TEXT NOT NULL,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        UNIQUE (word_id, sentence)
+    );
+    """,
 ]
 
 
