@@ -12,6 +12,7 @@ A local Korean reader with flashcards built in. Read real Korean text, click any
 
 ## Workflow
 1. **Add a text.** Paste a passage or upload a `.txt` or `.pdf` file. It's split into pages.
+   - **English texts** can be translated into Korean, at a *simple* or *natural* level. Each paragraph keeps its English original, which you can reveal when you're stuck.
 2. **Read.** Each word is colored by status:
    - **New**: not seen yet.
    - **Learning**: saved, being studied (highlighted).

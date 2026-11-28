@@ -10,7 +10,9 @@ See [PRODUCT.md](PRODUCT.md) for what the app does and how it's used.
 | Answer grading | Claude API | Accepts synonyms and conjugation variants on typed answers. |
 | Known words | LingQ-style: finishing a page marks untouched words known | Heritage speaker knows many words, so explicit marking would be tedious. |
 | Scheduling | FSRS (`fsrs` PyPI package) | Current state of the art, used by Anki. |
-| Runs | Locally only, for now | |
+| PDF text extraction | PyMuPDF | Best extraction quality for Korean PDFs. |
+| License | AGPL-3.0 | Required by PyMuPDF once the code is published. No effect on personal use. |
+| Runs | Locally only, for now. Code to be published on GitHub. | |
 
 ## Architecture
 ```
@@ -69,11 +71,18 @@ hangul/
 One commit each, asking before each commit.
 
 1. **Scaffold:** `git init`, uv backend, Vite frontend, `.gitignore`, a README covering how to run it.
-2. **Library + Reader:** paste text or upload `.txt` / `.pdf`, split into pages, render words colored by status. (PDF library to decide: pypdf, pure Python and simple, vs PyMuPDF, better extraction but AGPL-licensed, which is fine for personal local use.)
+2. **Library + Reader:** paste text or upload `.txt` / `.pdf` (PyMuPDF), split into pages, render words colored by status.
 3. **Lookup + save:**
    - Clicking a word or highlighting a span opens the Claude popup.
    - **Save** sets the word to *learning*, stores the sentence and creates its cards.
    - **Finish page** marks untouched words *known*.
+3b. **English → Korean:**
+   - When an imported text is mostly English, offer to translate it, at one of two levels:
+     - *simple*: short sentences, common words
+     - *natural*: the way a Korean author would write it
+   - Claude translates each page the first time it's opened, so you only pay for what you read.
+   - Each Korean paragraph keeps its English original, which you can reveal on click.
+   - After translation the text behaves like any other Korean text.
 4. **Words page:** filter by status, edit meanings and notes, change status.
 5. **Review:** an FSRS queue of due cards.
    - **Korean → meaning:** reveal the answer, then grade yourself Again/Hard/Good/Easy.

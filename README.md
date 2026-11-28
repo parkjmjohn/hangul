@@ -25,3 +25,6 @@ The frontend proxies `/api` to the backend.
 ```sh
 cd backend && uv run pytest
 ```
+
+## License
+[AGPL-3.0](LICENSE). PDF import uses PyMuPDF, which is AGPL-licensed.
