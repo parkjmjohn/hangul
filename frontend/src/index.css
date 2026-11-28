@@ -110,7 +110,9 @@ textarea { resize: vertical; }
   position: absolute;
   z-index: 10;
   min-width: 12rem;
-  max-width: min(22rem, calc(100vw - 16px));
+  max-width: min(24rem, calc(100vw - 16px));
+  max-height: 70vh;
+  overflow-y: auto;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -122,6 +124,23 @@ textarea { resize: vertical; }
 .popup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .popup-word { font-size: 1.3rem; font-weight: 700; }
 .popup-lemmas { list-style: none; margin: 0.3rem 0 0; padding: 0; }
+.explanation p { margin: 0.2rem 0 0; }
+.lemma-line { font-size: 1.1rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }
+.popup-section { margin-top: 0.7rem; }
+.popup-section h3 {
+  margin: 0;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+.meaning { font-weight: 600; }
+.inline-label { font-size: 0.75rem; color: var(--muted); border: 1px solid var(--border); border-radius: 4px; padding: 0 0.3rem; margin-right: 0.2rem; }
+.grammar { margin: 0.2rem 0 0; }
+.grammar div { display: grid; grid-template-columns: max-content 1fr; gap: 0.6rem; margin-top: 0.2rem; }
+.grammar dt { font-weight: 600; }
+.grammar dd { margin: 0; }
 .badge { font-size: 0.8rem; border-radius: 4px; padding: 0 0.35rem; border: 1px solid var(--border); }
 .badge-new { background: var(--new); }
 .badge-learning { background: var(--learning); }

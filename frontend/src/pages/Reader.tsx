@@ -20,8 +20,9 @@ export default function Reader() {
   const [size, setSize] = useState(loadSize)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
-  // The clicked word: which segment, its place on the page (key), and its element (to position the popup).
-  const [selected, setSelected] = useState<{ key: string; segment: Segment; anchor: HTMLElement } | null>(null)
+  // The clicked word: its segment, place on the page (key), element (to position the popup),
+  // and the paragraph it's in plus where it starts (so the backend can find its sentence).
+  const [selected, setSelected] = useState<Selected | null>(null)
   const closePopup = useCallback(() => setSelected(null), [])
 
   const load = useCallback(
@@ -94,12 +95,14 @@ export default function Reader() {
           <p key={`${page.start}-${i}`}>
             {segments.map((s, j) => {
               const key = `${i}-${j}`
+              const select = (anchor: HTMLElement) =>
+                setSelected({ key, segment: s, anchor, paragraph: paragraphText(segments), offset: offsetOf(segments, j) })
               return (
                 <SegmentView
                   key={j}
                   segment={s}
                   selected={selected?.key === key}
-                  onSelect={(anchor) => setSelected({ key, segment: s, anchor })}
+                  onSelect={select}
                 />
               )
             })}
@@ -113,10 +116,34 @@ export default function Reader() {
         <button onClick={() => go(1)} disabled={page.page === page.page_count - 1}>Next →</button>
       </nav>
 
-      {selected && <WordPopup segment={selected.segment} anchor={selected.anchor} onClose={closePopup} />}
+      {selected && (
+        <WordPopup
+          key={`${page.start}-${selected.key}`} // a new word gets a fresh popup (and a new lookup)
+          segment={selected.segment}
+          anchor={selected.anchor}
+          paragraph={selected.paragraph}
+          offset={selected.offset}
+          onClose={closePopup}
+        />
+      )}
     </main>
   )
 }
+
+interface Selected {
+  key: string
+  segment: Segment
+  anchor: HTMLElement
+  paragraph: string
+  offset: number
+}
+
+const paragraphText = (segments: Segment[]) => segments.map((s) => s.text).join('')
+
+// Counted in Unicode characters (code points) like Python, not JavaScript's UTF-16 units,
+// so rare characters such as emoji or uncommon Hanja don't throw the position off.
+const offsetOf = (segments: Segment[], index: number) =>
+  segments.slice(0, index).reduce((n, s) => n + [...s.text].length, 0)
 
 interface SegmentProps {
   segment: Segment

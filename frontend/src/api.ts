@@ -28,6 +28,18 @@ export interface Page {
   paragraphs: Segment[][]
 }
 
+export interface Lookup {
+  lemma: string
+  pos: string
+  meaning: string
+  definition_ko: string
+  meaning_in_context: string
+  grammar: { part: string; pattern: string; explanation: string }[]
+  hanja: string | null
+  notes: string | null
+  example: { ko: string; en: string }
+}
+
 export class ApiError extends Error {}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -69,6 +81,8 @@ export const api = {
     if (where.at !== undefined) params.set('at', String(where.at))
     return request<Page>(`/api/texts/${id}/page?${params}`)
   },
+  lookup: (surface: string, paragraph: string, offset: number, hints: string[]) =>
+    request<Lookup>('/api/lookup', json('POST', { surface, paragraph, offset, hints })),
   savePosition: (id: number, position: number) =>
     request<TextSummary>(`/api/texts/${id}/position`, json('PUT', { position })),
 }
