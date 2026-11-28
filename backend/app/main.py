@@ -1,17 +1,23 @@
 import sqlite3
-from pathlib import PurePath
+from pathlib import Path, PurePath
 from typing import Annotated
 
+import anthropic
+from dotenv import load_dotenv
 from fastapi import Depends, FastAPI, HTTPException, Query, Request, UploadFile
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 
-from . import importers, nlp, paging
+from . import importers, llm, nlp, paging
 from .db import get_db
 from .importers import TextImportError
 
+# Settings like ANTHROPIC_API_KEY live in .env at the repo root. Real environment variables win.
+load_dotenv(Path(__file__).resolve().parents[2] / ".env")
+
 app = FastAPI(title="Hangul")
 Db = Annotated[sqlite3.Connection, Depends(get_db)]
+Claude = Annotated[anthropic.Anthropic, Depends(llm.get_client)]
 
 STATUS_RANK = {"new": 0, "learning": 1, "known": 2, "ignored": 2}
 
@@ -19,6 +25,11 @@ STATUS_RANK = {"new": 0, "learning": 1, "known": 2, "ignored": 2}
 @app.exception_handler(TextImportError)
 def _import_error(_: Request, exc: TextImportError) -> JSONResponse:
     return JSONResponse(status_code=422, content={"detail": str(exc)})
+
+
+@app.exception_handler(llm.LLMError)
+def _llm_error(_: Request, exc: llm.LLMError) -> JSONResponse:
+    return JSONResponse(status_code=exc.status, content={"detail": str(exc)})
 
 
 class TextIn(BaseModel):
@@ -200,3 +211,29 @@ def _segment_out(s: nlp.Segment, statuses: dict[nlp.Lemma, str]) -> dict:
         # A word is only as known as its least-known part.
         out["status"] = min((l["status"] for l in lemmas), key=STATUS_RANK.__getitem__)
     return out
+
+
+# Context sent to Claude is capped, in case a "sentence" has no punctuation for pages.
+MAX_CONTEXT_CHARS = 600
+
+
+class LookupIn(BaseModel):
+    surface: str = Field(min_length=1, max_length=100)  # the word as written
+    paragraph: str = Field(min_length=1, max_length=50_000)
+    offset: int = Field(ge=0)  # where `surface` starts in `paragraph`
+    hints: list[Annotated[str, Field(max_length=50)]] = Field(default=[], max_length=10)  # Kiwi's lemmas
+
+
+@app.post("/api/lookup")
+def lookup(body: LookupIn, db: Db, client: Claude) -> llm.Lookup:
+    if not body.surface.strip():
+        raise HTTPException(422, "The word is empty.")
+    if body.paragraph[body.offset : body.offset + len(body.surface)] != body.surface:
+        raise HTTPException(422, "The word isn't at that position in the paragraph.")
+    start, end = paging.sentence_span(body.paragraph, body.offset)
+    if end - start > MAX_CONTEXT_CHARS:
+        half = (MAX_CONTEXT_CHARS - len(body.surface)) // 2
+        start = max(start, body.offset - half)
+        end = min(end, body.offset + len(body.surface) + half)
+    sentence = body.paragraph[start:end].strip()
+    return llm.lookup(db, client, body.surface, sentence, body.hints)

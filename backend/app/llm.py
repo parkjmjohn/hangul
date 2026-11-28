@@ -4,6 +4,7 @@ import hashlib
 import json
 import os
 import sqlite3
+from functools import cache
 from typing import Literal
 
 import anthropic
@@ -70,6 +71,12 @@ Empty if the word has no endings or particles.
 - hanja: the Hanja for a Sino-Korean word, otherwise null.
 - notes: archaic spelling, dialect, or nuance worth knowing; otherwise null.
 - example: a new, simple, natural sentence using the lemma in the same sense, with an English translation."""
+
+
+@cache
+def get_client() -> anthropic.Anthropic:
+    """One shared client. The API key comes from ANTHROPIC_API_KEY (loaded from .env)."""
+    return anthropic.Anthropic()
 
 
 def model() -> str:

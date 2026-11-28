@@ -56,3 +56,20 @@ def test_page_containing_survives_a_page_size_change():
         pages = paginate(chunks, size)
         start, end = pages[page_containing(pages, position)]
         assert start <= position < end
+
+
+class TestSentenceSpan:
+    PARAGRAPH = "비가 왔다. 그날은 비가 추적추적 내렸다! 끝"
+
+    def span_text(self, offset):
+        start, end = paging.sentence_span(self.PARAGRAPH, offset)
+        return self.PARAGRAPH[start:end].strip()
+
+    def test_first_sentence(self):
+        assert self.span_text(0) == "비가 왔다."
+
+    def test_middle_sentence(self):
+        assert self.span_text(self.PARAGRAPH.index("추적")) == "그날은 비가 추적추적 내렸다!"
+
+    def test_last_sentence_without_punctuation(self):
+        assert self.span_text(len(self.PARAGRAPH) - 1) == "끝"

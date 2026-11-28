@@ -8,6 +8,7 @@ dependencies = [
     "fastapi[standard]>=0.165.0",
     "kiwipiepy>=0.25.1",
     "pymupdf>=2.2",
+    "python-dotenv>=1.2.4",
 ]
 
 [dependency-groups]

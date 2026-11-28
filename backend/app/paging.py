@@ -31,6 +31,16 @@ def split_sentences(paragraph: str) -> list[str]:
     return [s for s in sentences if s]
 
 
+def sentence_span(paragraph: str, offset: int) -> tuple[int, int]:
+    """Start and end of the sentence containing the character at `offset`."""
+    start = 0
+    for match in _SENTENCE_END.finditer(paragraph):
+        if offset < match.end():
+            return start, match.end()
+        start = match.end()
+    return start, len(paragraph)
+
+
 def _split_long(paragraph: str) -> list[str]:
     """Group sentences into pieces of at most CHUNK_MAX_WORDS words."""
     pieces: list[list[str]] = [[]]

@@ -6,35 +6,9 @@ import pytest
 
 from app import llm
 from app.db import connect
+from tests.conftest import ANSWER, FakeClient
 
-ANSWER = llm.Lookup(
-    lemma="내리다",
-    pos="verb",
-    meaning="to fall (of rain or snow)",
-    definition_ko="눈이나 비 따위가 오다.",
-    meaning_in_context="Describes the rain falling that day.",
-    grammar=[llm.GrammarPart(part="-는", pattern="-는", explanation="present-tense modifier")],
-    hanja=None,
-    notes=None,
-    example=llm.Example(ko="눈이 내리는 밤이었다.", en="It was a night when snow was falling."),
-)
 SENTENCE = "비가 추적추적 내리는 날이었다."
-
-
-class FakeClient:
-    """Stands in for anthropic.Anthropic: records each request and returns a canned reply."""
-
-    def __init__(self, reply=None, error=None):
-        self.calls = []
-        self.reply = reply or SimpleNamespace(stop_reason="end_turn", parsed_output=ANSWER)
-        self.error = error
-        self.beta = SimpleNamespace(messages=SimpleNamespace(parse=self._parse))
-
-    def _parse(self, **kwargs):
-        self.calls.append(kwargs)
-        if self.error:
-            raise self.error
-        return self.reply
 
 
 @pytest.fixture

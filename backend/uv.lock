@@ -481,6 +481,7 @@ dependencies = [
     { name = "fastapi", extra = ["standard"] },
     { name = "kiwipiepy" },
     { name = "pymupdf" },
+    { name = "python-dotenv" },
 ]
 
 [package.dev-dependencies]
@@ -494,6 +495,7 @@ requires-dist = [
     { name = "fastapi", extras = ["standard"], specifier = ">=0.165.0" },
     { name = "kiwipiepy", specifier = ">=0.25.1" },
     { name = "pymupdf", specifier = ">=2.2" },
+    { name = "python-dotenv", specifier = ">=1.2.4" },
 ]
 
 [package.metadata.requires-dev]
