@@ -100,9 +100,14 @@ class TestPdfHeadersAndFooters:
         pdf = make_pdf(*[[f"운수 좋은 날 · {n + 10}", s] for n, s in enumerate(STORY)])
         assert extract_pdf(pdf) == "\n\n".join(STORY)
 
-    def test_icon_font_page_number_dropped(self):
-        pdf = make_pdf(*[[s, f" Free eBooks"] for s in STORY])
-        assert extract_pdf(pdf) == "\n\n".join(STORY)
+    def test_icon_font_characters_removed(self):
+        # Test PDFs can't contain icon-font glyphs (the test font drops them), so fake the page
+        # PyMuPDF would return. Block tuples are (x0, y0, x1, y1, text, block_no, block_type).
+        class FakePage:
+            def get_text(self, kind, sort):
+                return [(0, 0, 0, 0, "본문이다.\n", 0, 0), (0, 0, 0, 0, "\uf647\nFree eBooks\n", 1, 0)]
+
+        assert _page_blocks(FakePage()) == [["본문이다."], ["Free eBooks"]]
 
     def test_alternating_headers_dropped(self):
         headers = ["The Great Gatsby", "Free eBooks at Example.com"]
