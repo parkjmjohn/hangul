@@ -12,50 +12,73 @@ See [PRODUCT.md](PRODUCT.md) for what the app does and how it's used.
 | Scheduling | FSRS (`fsrs` PyPI package) | Current state of the art, used by Anki. |
 | PDF text extraction | PyMuPDF | Best extraction quality for Korean PDFs. |
 | License | AGPL-3.0 | Required by PyMuPDF once the code is published. No effect on personal use. |
-| Runs | Locally only, for now. Code to be published on GitHub. | |
+| Runs | Locally only, for now. Code is on GitHub. | |
+| Claude cost | Not a concern | Favor convenience: lookups fire on click, answers are cached for speed. |
 
 ## Architecture
 ```
 hangul/
-  backend/          FastAPI app (uv-managed)
-    app/main.py     routes
-    app/db.py       sqlite3 + schema/migrations
-    app/nlp.py      Kiwi tokenization + lemmatization (kiwipiepy)
-    app/llm.py      Claude calls (lookup, judge), cached
-    app/srs.py      FSRS scheduling
-  frontend/         Vite + React + TS: Library, Reader, Words, Review
-  data/hangul.db    (gitignored)
-  .env              ANTHROPIC_API_KEY, HANGUL_MODEL (gitignored)
+  backend/                FastAPI app (uv-managed)
+    app/main.py           creates the app, loads .env, error handlers, plugs in routers
+    app/deps.py           shared dependencies (Db, Claude)
+    app/routes/           one router per feature: texts, imports, lookup, words
+    app/db.py             sqlite3 + migrations
+    app/importers.py      .txt/.pdf → normalized text
+    app/paging.py         chunks, pages, sentence spans
+    app/nlp.py            Kiwi tokenization + lemmatization (kiwipiepy)
+    app/llm.py            Claude calls, cached
+    app/srs.py            FSRS scheduling (milestone 5)
+    tests/                pytest, one file per module/router; Claude is faked
+  frontend/src/
+    api.ts                every backend call and its types
+    pages/                Library, Reader (later Words, Review)
+    components/           WordPopup, Explanation
+    hooks/                popup positioning and dismissal
+    lib/                  pure helpers, unit-tested with Vitest
+  data/hangul.db          (gitignored)
+  .env                    ANTHROPIC_API_KEY, HANGUL_MODEL (gitignored)
 ```
+
+Pydantic models live next to the endpoints that use them; only shared ones move to a shared module.
 
 **Kiwi vs Claude:**
 - **Kiwi** (free, offline, instant) splits every word and finds its dictionary form. That lets the reader color every word and bulk-mark words known with no API calls.
 - **Claude** is called only on click or when grading an answer.
 
 ### Claude usage
-`anthropic` Python SDK, `client.messages.parse` with Pydantic output models.
+`anthropic` Python SDK, `client.beta.messages.parse` with Pydantic output models, and the server-side refusal fallback (`fallbacks: "default"`).
 
-- `lookup(eojeol, sentence)` returns `{lemma, pos, meaning_en, meaning_in_context, grammar_breakdown[], hanja?, notes?, example}`. Results are cached in SQLite by (surface, sentence), so re-clicks are free.
-- `judge(prompt, expected, user_answer)` returns `{verdict: correct|close|wrong, feedback, suggested_rating}`.
-- **Model:** default `claude-opus-5-5` at `effort: "low"`. It can be overridden with `HANGUL_MODEL` if cost matters.
-- **Failure handling:**
-  - Check `stop_reason == "refusal"`.
-  - With no key or no network, fall back to manual entry of the meaning instead of failing.
+- `lookup(surface, sentence, hints)` returns `{lemma, pos, meaning, definition_ko, meaning_in_context, grammar[{part, pattern, explanation}], hanja?, notes?, example{ko, en}}`.
+  - `hints` are Kiwi's lemmas; Claude may correct them.
+  - `pattern` is the textbook form (-(으)ㄴ/는, -더니); grammar points are saved under it (milestone 6).
+  - Only the word's sentence is sent, capped at 600 characters around the word.
+  - Cached in `llm_cache` by (model, `PROMPT_VERSION`, surface, sentence); bump `PROMPT_VERSION` when the prompt or shape changes.
+- `judge(prompt, expected, user_answer)` returns `{verdict: correct|close|wrong, feedback, suggested_rating}` (milestone 5).
+- **Model:** `claude-opus-5-5` at `effort: "low"`, overridable with `HANGUL_MODEL`.
+- **Failures** (no key, network, rate limit, refusal, cut-off answer) become a friendly message with a Retry button. Failures are never cached.
 
 ## Data model (SQLite)
 - `texts(id, title, source, body, position, created_at)`. `position` is the index of the first chunk on your current page, not a page number, because page size is adjustable.
-- `words(id, kind[word|phrase], lemma, pos, status[new|learning|known|ignored], meaning, notes, created_at, updated_at)`. Unique on (kind, lemma, pos). A `phrase` is a saved multi-word highlight; its lemma is the normalized text.
-- `contexts(id, word_id, text_id, surface, sentence)`: sentences where a word was met. These feed the cloze cards.
-- `grammar_points(id, pattern, explanation, example)`, e.g. `-거든요`.
+- `words(id, kind[word|phrase], lemma, pos, status[new|learning|known|ignored], meaning, notes, details, created_at, updated_at)`. Unique on (kind, lemma, pos). `details` is Claude's full lookup (JSON). A `phrase` is a saved multi-word highlight; its lemma is the normalized text.
+- `contexts(id, word_id, text_id, surface, sentence)`: sentences a word was saved from; unique per (word, sentence). These feed the cloze cards. Deleting a text keeps its sentences (`text_id` becomes NULL).
+- `grammar_points(id, pattern, explanation, example)`, keyed by the lookup's `pattern`, e.g. `-거든요`.
 - `cards(id, word_id | grammar_id, kind[recognition|production|cloze], due, stability, difficulty, state, reps, lapses, last_review)`
 - `reviews(id, card_id, rating, user_answer, llm_verdict, reviewed_at)`
-- `llm_cache(key, response_json, created_at)`
+- `llm_cache(key, response, created_at)`
+
+Schema changes are numbered migrations in `db.py`, tracked with `PRAGMA user_version`.
 
 ## Korean-specific rules and edge cases
 - **Display vs tracking:** the reader displays space-separated words (eojeol, e.g. 먹었습니다). Status is tracked per content-word dictionary form (nouns, verbs and adjectives + 다, adverbs). Particles and endings count as grammar, not vocab.
 - **Noun + 하다:** merged into one lemma (공부 + 하 → 공부하다).
 - **Auto-ignored:** proper nouns, numbers, punctuation and Latin text are `ignored` automatically and never quizzed.
-- **Older texts:** old spelling, dialect and Hanja in 1920s–40s texts may be mis-split by Kiwi. The popup lets you edit the lemma before saving, and Claude flags archaic or dialect forms.
+- **Older texts:** old spelling, dialect and Hanja in 1920s–40s texts may be mis-split by Kiwi. Claude's lookup returns the corrected lemma and flags archaic or dialect forms.
+- **Status buttons:**
+  - Clicking a word only looks it up; status changes only through the buttons.
+  - *Save* (→ learning) uses Claude's lemma and stores its meaning, details and the sentence.
+  - *I know this* / *Ignore* work before Claude answers and apply to Kiwi's lemmas, which are what color the page.
+  - Clicking the active button resets the word to new.
+  - Known gap: if Claude's lemma isn't among Kiwi's, saving it doesn't recolor the word on the page.
 - **Finish page:** only promotes `new` words to `known`. It never demotes `learning` words.
 - **Highlighting (proposed):**
   - A highlight inside a single eojeol is looked up as-is. This is how you ask about just an ending like -거든요.
@@ -75,10 +98,13 @@ One commit each, asking before each commit.
    - **Paging:** the text is cut into chunks: whole paragraphs, with paragraphs over 100 words split at sentence boundaries. Chunks are then packed into pages up to a **words-per-page setting** you can change in the reader (100–800, default 300).
    - **Position:** the chunk index is saved as your position, so changing the page size keeps your place.
    - **Tokenizing:** Kiwi runs when a page is opened, so colors always reflect your current word statuses.
-3. **Lookup + save:**
-   - Clicking a word or highlighting a span opens the Claude popup.
-   - **Save** sets the word to *learning*, stores the sentence and creates its cards.
-   - **Finish page** marks untouched words *known*.
+3. **Lookup + save**, in small steps:
+   1. ✓ Click a word to open a popup.
+   2. ✓ `POST /api/lookup`: Claude explains the word in its sentence, cached.
+   3. ✓ The popup shows the explanation in titled sections.
+   4. Status buttons: ✓ `PUT /api/words` (backend); popup buttons with live recoloring (frontend).
+   5. **Finish page** marks untouched words *known*.
+   6. Highlighting with the cursor for phrases and parts of words.
 3b. **English → Korean:**
    - When an imported text is mostly English, offer to translate it, at one of two levels:
      - *simple*: short sentences, common words
@@ -93,15 +119,12 @@ One commit each, asking before each commit.
    - **Cloze:** the original sentence with the word blanked. Type the answer, and Claude judges it.
 6. **Grammar cards:** "Save grammar point" from the popup's breakdown creates its own cloze-style cards.
 
-**Later:** progress dashboard, text-to-speech, sentence-writing feedback, translation drills, EPUB and Wikisource import.
+**Later:** progress dashboard, text-to-speech, sentence-writing feedback, translation drills, EPUB and Wikisource import, clickable Korean inside the popup (to look up words in a definition).
 
-## Testing (to finalize before writing tests)
-- **Proposed pytest coverage:**
-  - `nlp.py`: dictionary forms of conjugated words, noun + 하다 merging, proper-noun skipping.
-  - `srs.py`: scheduling.
-  - The "finish page" status rules.
-- Claude calls are mocked in tests.
-- The frontend is tested manually for v1.
+## Testing
+- **Backend (pytest, `uv run pytest`):** one test file per module and router. Claude is replaced by a fake client through dependency overrides, so tests are free and offline. Each test gets a temporary database.
+- **Frontend (Vitest, `npm test`):** pure helpers in `src/lib/` (e.g. paragraph offsets). UI is checked by hand.
+- Plan tests before writing them, and check that a new test fails without the fix it covers.
 
 ## Verification (end-to-end)
 1. Run `uv run fastapi dev` and `npm run dev`, then paste the opening of 「운수 좋은 날」.

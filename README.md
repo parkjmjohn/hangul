@@ -24,6 +24,7 @@ The frontend proxies `/api` to the backend.
 ## Test
 ```sh
 cd backend && uv run pytest
+cd frontend && npm test
 ```
 
 ## License
