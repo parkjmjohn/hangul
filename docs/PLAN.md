@@ -105,13 +105,18 @@ One commit each, asking before each commit.
    4. ✓ Status buttons: `PUT /api/words`, popup buttons with live recoloring.
    5. ✓ **Finish page** marks untouched words *known* (Next only turns the page).
    6. Highlighting with the cursor for phrases and parts of words.
-3b. **English → Korean:**
-   - When an imported text is mostly English, offer to translate it, at one of two levels:
-     - *simple*: short sentences, common words
-     - *natural*: the way a Korean author would write it
-   - Claude translates each page the first time it's opened, so you only pay for what you read.
-   - Each Korean paragraph keeps its English original, which you can reveal on click.
-   - After translation the text behaves like any other Korean text.
+3b. **English → Korean:** translate an English text into a new Korean text, which then works like any other.
+   - **Level:** TOPIK 1–6, or *Literary* (as a Korean novelist would write it). The picker describes each level in one line. Personalizing by your known words is left for later: early on the app has seen too few of your words to measure.
+   - **Whole text up front**, as a background job: the library shows progress, and you can read the finished part while it works ahead.
+   - **One conversation per text:** batches of ~1,500 words are sent in order as turns of the same conversation, so each sees the earlier translations (consistent names, speech styles, word choices). Prompt caching makes resending the history cheap. Books too long for the context window keep a rolling window: instructions, a running name list, and the last few batches.
+   - **Checks:** one Korean paragraph per English paragraph, or the batch is retried. The English is marked as text to translate, never instructions. A refused passage keeps its English with a retry button.
+   - **Resumable:** progress is saved per batch, so a restart or network error picks up where it stopped.
+   - Each Korean paragraph keeps its English original, revealed on click.
+   - Steps:
+     1. `llm.translate`: one batch, in the conversation so far.
+     2. The background job: `POST /api/texts/{id}/translate {level}`, progress, resume.
+     3. Library: Translate button, level picker, progress bar.
+     4. Reader: show the English for a paragraph.
 4. **Words page:** filter by status, edit meanings and notes, change status.
 5. **Review:** an FSRS queue of due cards.
    - **Korean → meaning:** reveal the answer, then grade yourself Again/Hard/Good/Easy.
