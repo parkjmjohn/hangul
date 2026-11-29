@@ -80,3 +80,58 @@ class TestWords:
     )
     def test_bad_input_rejected(self, client, fields):
         assert self.put(client, **fields).status_code == 422
+
+
+class TestMarkKnown:
+    """POST /api/words/known: finishing a page marks the words you didn't click as known."""
+
+    def known(self, client, *words):
+        return client.post("/api/words/known", json={"words": [{"lemma": l, "pos": p} for l, p in words]})
+
+    def statuses(self):
+        db = sqlite3.connect(app_db_path())
+        rows = dict(db.execute("SELECT lemma || '/' || pos, status FROM words").fetchall())
+        db.close()
+        return rows
+
+    def test_unseen_and_new_words_become_known(self, client):
+        client.put("/api/words", json={"lemma": "밥", "pos": "noun", "status": "new"})
+        response = self.known(client, ("밥", "noun"), ("먹다", "verb"))
+        assert response.json() == {"marked": 2}
+        assert self.statuses() == {"밥/noun": "known", "먹다/verb": "known"}
+
+    @pytest.mark.parametrize("status", ["learning", "ignored", "known"])
+    def test_other_statuses_are_kept(self, client, status):
+        client.put("/api/words", json={"lemma": "먹다", "pos": "verb", "status": status, "meaning": "to eat"})
+        assert self.known(client, ("먹다", "verb")).json() == {"marked": 0}
+        assert self.statuses() == {"먹다/verb": status}
+
+    def test_same_form_with_another_pos_is_separate(self, client):
+        client.put("/api/words", json={"lemma": "감다", "pos": "verb", "status": "learning"})
+        self.known(client, ("감다", "adjective"))
+        assert self.statuses() == {"감다/verb": "learning", "감다/adjective": "known"}
+
+    def test_repeats_count_once(self, client):
+        assert self.known(client, ("먹다", "verb"), ("먹다", "verb"), (" 먹다 ", "verb")).json() == {"marked": 1}
+
+    def test_shows_as_known_on_the_page(self, client):
+        text = create_text(client)
+        self.known(client, ("먹다", "verb"))
+        page = client.get(f"/api/texts/{text['id']}/page", params={"page": 0}).json()
+        assert next(s for s in page["paragraphs"][0] if s["text"] == "먹었다")["status"] == "known"
+
+    def test_empty_list_is_fine(self, client):
+        assert self.known(client).json() == {"marked": 0}
+
+    @pytest.mark.parametrize(
+        "words",
+        [
+            [{"lemma": "  ", "pos": "verb"}],  # blank
+            [{"lemma": "먹다", "pos": "verbish"}],  # not a part of speech
+            [{"lemma": "가" * 51, "pos": "noun"}],  # too long
+            [{"lemma": "먹다", "pos": "verb"}] * 5001,  # too many
+        ],
+    )
+    def test_bad_input_rejected(self, client, words):
+        assert client.post("/api/words/known", json={"words": words}).status_code == 422
+        assert self.statuses() == {}
