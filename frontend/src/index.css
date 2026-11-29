@@ -96,7 +96,11 @@ textarea { resize: vertical; }
   gap: 1rem;
   flex-wrap: wrap;
 }
-.reader article { font-size: 1.2rem; line-height: 2; word-break: keep-all; }
+.reader-settings { display: flex; gap: 1rem; flex-wrap: wrap; }
+.font-slider { display: inline-flex; align-items: center; gap: 0.4rem; }
+.font-small { font-size: 0.8rem; }
+.font-large { font-size: 1.3rem; }
+.reader article { line-height: 2; word-break: keep-all; } /* font-size comes from the Text size setting */
 .reader article p { margin: 0 0 1.1em; }
 
 .w { border-radius: 3px; padding: 0.05em 0.1em; margin: 0 -0.1em; }

@@ -6,19 +6,37 @@ import { applyStatus, offsetOf, paragraphText } from '../lib/segments'
 
 const SIZES = [100, 200, 300, 500, 800]
 const SIZE_KEY = 'hangul.wordsPerPage'
+const loadSize = () => Number(loadSetting(SIZE_KEY, (v) => SIZES.includes(Number(v)), '300'))
 
-function loadSize(): number {
+// Size of the reading text only (in rem: times the browser's base size); the popup and buttons stay the same.
+const FONT = { min: 0.9, max: 2.4, step: 0.05, default: 1.2 }
+const FONT_KEY = 'hangul.fontSize'
+const loadFont = () =>
+  Number(loadSetting(FONT_KEY, (v) => Number(v) >= FONT.min && Number(v) <= FONT.max, String(FONT.default)))
+
+// Settings are remembered in the browser. Storage can be unavailable (private window), or hold
+// something old or edited by hand, so fall back to the default.
+function loadSetting(key: string, valid: (saved: string) => boolean, fallback: string): string {
   try {
-    const saved = Number(localStorage.getItem(SIZE_KEY))
-    return SIZES.includes(saved) ? saved : 300
+    const saved = localStorage.getItem(key)
+    return saved !== null && valid(saved) ? saved : fallback
   } catch {
-    return 300
+    return fallback
+  }
+}
+
+function saveSetting(key: string, value: string) {
+  try {
+    localStorage.setItem(key, value)
+  } catch {
+    // The setting just won't persist.
   }
 }
 
 export default function Reader() {
   const id = Number(useParams().id)
   const [size, setSize] = useState(loadSize)
+  const [font, setFont] = useState(loadFont)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
   // The clicked word: its segment, place on the page (key), element (to position the popup),
@@ -53,12 +71,13 @@ export default function Reader() {
 
   const changeSize = (next: number) => {
     setSize(next)
-    try {
-      localStorage.setItem(SIZE_KEY, String(next))
-    } catch {
-      // Storage can be unavailable (private window); the setting just won't persist.
-    }
+    saveSetting(SIZE_KEY, String(next))
     if (page) load({ at: page.start }, next)
+  }
+
+  const changeFont = (next: number) => {
+    setFont(next)
+    saveSetting(FONT_KEY, String(next))
   }
 
   const go = useCallback(
@@ -87,15 +106,30 @@ export default function Reader() {
     <main className="reader">
       <div className="reader-bar">
         <h1>{page.title}</h1>
-        <label className="muted">
-          Words per page{' '}
-          <select value={size} onChange={(e) => changeSize(Number(e.target.value))}>
-            {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
-          </select>
-        </label>
+        <div className="reader-settings">
+          <label className="muted">
+            Words per page{' '}
+            <select value={size} onChange={(e) => changeSize(Number(e.target.value))}>
+              {SIZES.map((s) => <option key={s} value={s}>{s}</option>)}
+            </select>
+          </label>
+          <label className="muted font-slider">
+            Text size
+            <span className="font-small" aria-hidden>가</span>
+            <input
+              type="range"
+              min={FONT.min}
+              max={FONT.max}
+              step={FONT.step}
+              value={font}
+              onChange={(e) => changeFont(Number(e.target.value))}
+            />
+            <span className="font-large" aria-hidden>가</span>
+          </label>
+        </div>
       </div>
 
-      <article lang="ko">
+      <article lang="ko" style={{ fontSize: `${font}rem` }}>
         {page.paragraphs.map((segments, i) => (
           <p key={`${page.start}-${i}`}>
             {segments.map((s, j) => {
