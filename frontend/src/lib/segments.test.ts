@@ -1,8 +1,16 @@
 import { describe, expect, it } from 'vitest'
 import type { Segment, Status } from '../api'
-import { applyStatus, offsetOf, paragraphText } from './segments'
+import { applyStatus, newLemmas, offsetOf, paragraphText } from './segments'
 
 const seg = (text: string, kind: Segment['kind'] = 'word'): Segment => ({ text, kind })
+
+// A word segment with the given dictionary forms, colored by the least-known one.
+const word = (text: string, ...lemmas: [string, string, Status][]): Segment => ({
+  text,
+  kind: 'word',
+  status: lemmas[0][2],
+  lemmas: lemmas.map(([lemma, pos, status]) => ({ lemma, pos, status })),
+})
 
 describe('paragraphText', () => {
   it('joins the segments back into the paragraph', () => {
@@ -29,13 +37,6 @@ describe('offsetOf', () => {
 })
 
 describe('applyStatus', () => {
-  // A word segment with the given dictionary forms, colored by the least-known one.
-  const word = (text: string, ...lemmas: [string, string, Status][]): Segment => ({
-    text,
-    kind: 'word',
-    status: lemmas[0][2],
-    lemmas: lemmas.map(([lemma, pos, status]) => ({ lemma, pos, status })),
-  })
   const statuses = (paragraphs: Segment[][]) => paragraphs.map((p) => p.map((s) => s.status))
 
   it('changes every occurrence on the page, across paragraphs', () => {
@@ -80,5 +81,36 @@ describe('applyStatus', () => {
     expect(page).toEqual(before)
     expect(after[0]).not.toBe(page[0])
     expect(after[1][0]).toBe(page[1][0]) // untouched words are reused as-is
+  })
+})
+
+describe('newLemmas', () => {
+  it('lists only forms that are still new', () => {
+    const page = [[
+      word('밥을', ['밥', 'noun', 'new']),
+      word('먹었다', ['먹다', 'verb', 'learning']),
+      word('그냥', ['그냥', 'adverb', 'known']),
+      word('음', ['음', 'interjection', 'ignored']),
+    ]]
+    expect(newLemmas(page)).toEqual([{ lemma: '밥', pos: 'noun' }])
+  })
+
+  it('lists each form once, across paragraphs', () => {
+    const page = [[word('밥을', ['밥', 'noun', 'new']), word('밥이', ['밥', 'noun', 'new'])], [word('밥', ['밥', 'noun', 'new'])]]
+    expect(newLemmas(page)).toEqual([{ lemma: '밥', pos: 'noun' }])
+  })
+
+  it('keeps the same form with another part of speech separate', () => {
+    const page = [[word('감았다', ['감다', 'verb', 'new']), word('감다', ['감다', 'adjective', 'new'])]]
+    expect(newLemmas(page)).toHaveLength(2)
+  })
+
+  it('includes the new forms of a partly known word', () => {
+    const page = [[word('공부했다', ['공부', 'noun', 'known'], ['하다', 'verb', 'new'])]]
+    expect(newLemmas(page)).toEqual([{ lemma: '하다', pos: 'verb' }])
+  })
+
+  it('skips names and punctuation', () => {
+    expect(newLemmas([[seg('철수', 'name'), seg('.', 'plain')]])).toEqual([])
   })
 })

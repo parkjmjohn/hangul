@@ -103,7 +103,7 @@ One commit each, asking before each commit.
    2. ✓ `POST /api/lookup`: Claude explains the word in its sentence, cached.
    3. ✓ The popup shows the explanation in titled sections.
    4. ✓ Status buttons: `PUT /api/words`, popup buttons with live recoloring.
-   5. **Finish page** marks untouched words *known*.
+   5. ✓ **Finish page** marks untouched words *known* (Next only turns the page).
    6. Highlighting with the cursor for phrases and parts of words.
 3b. **English → Korean:**
    - When an imported text is mostly English, offer to translate it, at one of two levels:

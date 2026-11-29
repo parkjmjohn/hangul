@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type Page, type Segment, type Status } from '../api'
 import WordPopup from '../components/WordPopup'
-import { applyStatus, offsetOf, paragraphText } from '../lib/segments'
+import { applyStatus, newLemmas, offsetOf, paragraphText } from '../lib/segments'
 
 const SIZES = [100, 200, 300, 500, 800]
 const SIZE_KEY = 'hangul.wordsPerPage'
@@ -39,6 +39,8 @@ export default function Reader() {
   const [font, setFont] = useState(loadFont)
   const [page, setPage] = useState<Page | null>(null)
   const [error, setError] = useState<string | null>(null)
+  const [finishing, setFinishing] = useState(false)
+  const [finishError, setFinishError] = useState<string | null>(null) // shown under the button, keeps the page
   // The clicked word: its segment, place on the page (key), element (to position the popup),
   // and the paragraph it's in plus where it starts (so the backend can find its sentence).
   const [selected, setSelected] = useState<Selected | null>(null)
@@ -55,6 +57,7 @@ export default function Reader() {
         setPage(next)
         setSelected(null)
         setError(null)
+        setFinishError(null)
         window.scrollTo(0, 0)
         api.savePosition(id, next.start).catch(() => {}) // losing the bookmark isn't worth an error
       } catch (e) {
@@ -88,6 +91,23 @@ export default function Reader() {
     },
     [page, size, load],
   )
+
+  // Finish page: every word you didn't mark is one you know. Then go on to the next page.
+  const finish = async () => {
+    if (!page) return
+    const words = newLemmas(page.paragraphs)
+    setFinishing(true)
+    setFinishError(null)
+    try {
+      if (words.length > 0) await api.markKnown(words)
+      if (page.page < page.page_count - 1) await load({ page: page.page + 1 }, size)
+      else recolor(words, 'known') // last page: stay, and show the words as known
+    } catch (e) {
+      setFinishError((e as Error).message)
+    } finally {
+      setFinishing(false)
+    }
+  }
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -154,6 +174,14 @@ export default function Reader() {
         <span className="muted">Page {page.page + 1} of {page.page_count}</span>
         <button onClick={() => go(1)} disabled={page.page === page.page_count - 1}>Next →</button>
       </nav>
+
+      <div className="finish">
+        <button onClick={finish} disabled={finishing}>
+          {page.page < page.page_count - 1 ? '✓ Finish page →' : '✓ Finish page'}
+        </button>
+        <p className="muted">Marks the words you didn't click as known.</p>
+        {finishError && <p className="error">Couldn't finish the page: {finishError}</p>}
+      </div>
 
       {selected && (
         <WordPopup

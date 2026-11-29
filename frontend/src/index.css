@@ -158,3 +158,5 @@ button.choice.active { background: var(--accent); border-color: var(--accent); c
   align-items: center;
   margin-top: 2rem;
 }
+.finish { text-align: center; margin: 1.5rem 0 3rem; }
+.finish p { margin: 0.4rem 0 0; font-size: 0.9rem; }

@@ -31,3 +31,16 @@ export function applyStatus(paragraphs: Segment[][], lemmas: Lemma[], status: St
     }),
   )
 }
+
+/** Every dictionary form on the page that's still new, once each (what "Finish page" marks known). */
+export function newLemmas(paragraphs: Segment[][]): Lemma[] {
+  const found = new Map<string, Lemma>() // keyed by form + part of speech, to drop repeats
+  for (const segments of paragraphs) {
+    for (const s of segments) {
+      for (const l of s.lemmas ?? []) {
+        if (l.status === 'new') found.set(`${l.lemma}/${l.pos}`, { lemma: l.lemma, pos: l.pos })
+      }
+    }
+  }
+  return [...found.values()]
+}

@@ -101,6 +101,8 @@ export const api = {
   lookup: (surface: string, paragraph: string, offset: number, hints: string[]) =>
     request<Lookup>('/api/lookup', json('POST', { surface, paragraph, offset, hints })),
   putWord: (word: WordIn) => request<Word>('/api/words', json('PUT', word)),
+  markKnown: (words: { lemma: string; pos: string }[]) =>
+    request<{ marked: number }>('/api/words/known', json('POST', { words })),
   savePosition: (id: number, position: number) =>
     request<TextSummary>(`/api/texts/${id}/position`, json('PUT', { position })),
 }
