@@ -1,17 +1,14 @@
 import type { ReactNode } from 'react'
-import type { Lookup, Segment } from '../api'
+import type { Lookup } from '../api'
 
 /** Claude's explanation of a word, in titled sections. */
-export default function Explanation({ lookup, segment }: { lookup: Lookup; segment: Segment }) {
-  // Status comes from the reader's data; Claude's lemma may differ from Kiwi's (then it's new to us).
-  const status = segment.lemmas?.find((l) => l.lemma === lookup.lemma && l.pos === lookup.pos)?.status ?? 'new'
+export default function Explanation({ lookup }: { lookup: Lookup }) {
   return (
     <div className="explanation">
       <p className="lemma-line">
         <strong lang="ko">{lookup.lemma}</strong>
         {lookup.hanja && <span lang="ko"> ({lookup.hanja})</span>}
-        <span className="muted"> · {lookup.pos} · </span>
-        <span className={`badge badge-${status}`}>{status}</span>
+        <span className="muted"> · {lookup.pos}</span>
       </p>
 
       <Section title="In this sentence">

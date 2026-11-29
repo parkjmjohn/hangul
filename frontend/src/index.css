@@ -123,6 +123,9 @@ textarea { resize: vertical; }
 .popup p { margin: 0.4rem 0 0; }
 .popup-head { display: flex; justify-content: space-between; align-items: baseline; gap: 1rem; }
 .popup-word { font-size: 1.3rem; font-weight: 700; }
+.status-buttons { display: flex; flex-wrap: wrap; gap: 0.4rem; margin-top: 0.5rem; }
+button.choice { background: none; color: var(--text); border: 1px solid var(--border); padding: 0.2rem 0.6rem; font-size: 0.9rem; }
+button.choice.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 .popup-lemmas { list-style: none; margin: 0.3rem 0 0; padding: 0; }
 .explanation p { margin: 0.2rem 0 0; }
 .lemma-line { font-size: 1.1rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--border); }

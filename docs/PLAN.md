@@ -102,7 +102,7 @@ One commit each, asking before each commit.
    1. ✓ Click a word to open a popup.
    2. ✓ `POST /api/lookup`: Claude explains the word in its sentence, cached.
    3. ✓ The popup shows the explanation in titled sections.
-   4. Status buttons: ✓ `PUT /api/words` (backend); popup buttons with live recoloring (frontend).
+   4. ✓ Status buttons: `PUT /api/words`, popup buttons with live recoloring.
    5. **Finish page** marks untouched words *known*.
    6. Highlighting with the cursor for phrases and parts of words.
 3b. **English → Korean:**
@@ -119,7 +119,7 @@ One commit each, asking before each commit.
    - **Cloze:** the original sentence with the word blanked. Type the answer, and Claude judges it.
 6. **Grammar cards:** "Save grammar point" from the popup's breakdown creates its own cloze-style cards.
 
-**Later:** progress dashboard, text-to-speech, sentence-writing feedback, translation drills, EPUB and Wikisource import, clickable Korean inside the popup (to look up words in a definition).
+**Later:** a UI design pass, progress dashboard, text-to-speech, sentence-writing feedback, translation drills, EPUB and Wikisource import, clickable Korean inside the popup (to look up words in a definition).
 
 ## Testing
 - **Backend (pytest, `uv run pytest`):** one test file per module and router. Claude is replaced by a fake client through dependency overrides, so tests are free and offline. Each test gets a temporary database.

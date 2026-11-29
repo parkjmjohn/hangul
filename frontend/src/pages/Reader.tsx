@@ -1,8 +1,8 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
-import { api, type Page, type Segment } from '../api'
+import { api, type Page, type Segment, type Status } from '../api'
 import WordPopup from '../components/WordPopup'
-import { offsetOf, paragraphText } from '../lib/segments'
+import { applyStatus, offsetOf, paragraphText } from '../lib/segments'
 
 const SIZES = [100, 200, 300, 500, 800]
 const SIZE_KEY = 'hangul.wordsPerPage'
@@ -25,6 +25,10 @@ export default function Reader() {
   // and the paragraph it's in plus where it starts (so the backend can find its sentence).
   const [selected, setSelected] = useState<Selected | null>(null)
   const closePopup = useCallback(() => setSelected(null), [])
+  // After a word's status is saved, recolor every word on the page that shares its dictionary form.
+  const recolor = useCallback((lemmas: { lemma: string; pos: string }[], status: Status) => {
+    setPage((p) => p && { ...p, paragraphs: applyStatus(p.paragraphs, lemmas, status) })
+  }, [])
 
   const load = useCallback(
     async (where: { page?: number; at?: number }, pageSize: number) => {
@@ -120,10 +124,12 @@ export default function Reader() {
       {selected && (
         <WordPopup
           key={`${page.start}-${selected.key}`} // a new word gets a fresh popup (and a new lookup)
+          textId={page.text_id}
           segment={selected.segment}
           anchor={selected.anchor}
           paragraph={selected.paragraph}
           offset={selected.offset}
+          onStatus={recolor}
           onClose={closePopup}
         />
       )}
