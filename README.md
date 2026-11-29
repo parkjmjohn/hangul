@@ -1,6 +1,14 @@
 # 한글 (Hangul)
 
-A local Korean reader with built-in flashcards. See [docs/PRODUCT.md](docs/PRODUCT.md) for what it does and [docs/PLAN.md](docs/PLAN.md) for the technical plan.
+A reading platform for heritage Korean learners who want to strengthen their Korean through reading.
+
+- Add Korean or English texts by pasting them or uploading a PDF or `.txt` file.
+- Click any word for a Claude explanation in context: meaning, dictionary form, grammar.
+- Track your words as you go: new, learning, known.
+
+It runs locally on your computer and uses Claude for explanations and translations, so you need your own [Anthropic API key](https://console.anthropic.com/).
+
+See [docs/PRODUCT.md](docs/PRODUCT.md) for what it does and [docs/PLAN.md](docs/PLAN.md) for the technical plan.
 
 ## Requirements
 - [uv](https://docs.astral.sh/uv/) (installs Python 3.12 for you)
