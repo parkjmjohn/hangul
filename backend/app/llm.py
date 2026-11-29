@@ -1,4 +1,4 @@
-"""Ask Claude to explain a word in context. Answers are cached in SQLite."""
+"""Calling Claude, and explaining a word in context (answers cached in SQLite)."""
 
 import hashlib
 import json
@@ -42,11 +42,19 @@ class Lookup(BaseModel):
 
 
 class LLMError(Exception):
-    """A lookup failed. The message is shown to the user; status is the HTTP status to return."""
+    """A Claude call failed. The message is shown to the user; status is the HTTP status to return."""
 
     def __init__(self, message: str, status: int):
         super().__init__(message)
         self.status = status
+
+
+class Refused(LLMError):
+    """Claude (and its fallback) declined the request."""
+
+
+class Incomplete(LLMError):
+    """Claude's answer was cut off or didn't match the expected shape."""
 
 
 SYSTEM_PROMPT = """\
@@ -119,29 +127,43 @@ def _ask(client: anthropic.Anthropic, surface: str, sentence: str, hints: list[s
         f"<word>{surface}</word>\n"
         f"<analyzer_guess>{', '.join(hints) or 'none'}</analyzer_guess>"
     )
+    response = parse(
+        client,
+        refused="Claude declined to explain this one.",
+        max_tokens=8000,
+        system=SYSTEM_PROMPT,
+        messages=[{"role": "user", "content": content}],
+        output_format=Lookup,
+        output_config={"effort": "low"},
+    )
+    return response.parsed_output
+
+
+def parse(client: anthropic.Anthropic, *, refused: str, **request):
+    """Ask Claude for a structured answer, turning every failure into an LLMError.
+
+    `refused` is the message shown if Claude declines. Returns the whole response, whose
+    `parsed_output` is the answer.
+    """
     try:
         response = client.beta.messages.parse(
             model=model(),
-            max_tokens=8000,
-            system=SYSTEM_PROMPT,
-            messages=[{"role": "user", "content": content}],
-            output_format=Lookup,
-            output_config={"effort": "low"},
             # If the model declines, the API retries on a recommended fallback model.
             betas=["server-side-fallback-2026-07-01"],
             fallbacks="default",
+            **request,
         )
     except (anthropic.AuthenticationError, anthropic.CredentialsError) as exc:
         raise LLMError("No valid Claude API key. Set ANTHROPIC_API_KEY in .env and restart the backend.", 503) from exc
     except anthropic.RateLimitError as exc:
-        raise LLMError("Too many lookups at once. Wait a minute and try again.", 429) from exc
+        raise LLMError("Too many requests to Claude at once. Wait a minute and try again.", 429) from exc
     except anthropic.APIConnectionError as exc:
         raise LLMError("Couldn't reach Claude. Check your internet connection.", 503) from exc
     except anthropic.APIStatusError as exc:
         raise LLMError(f"Claude returned an error ({exc.status_code}). Try again.", 502) from exc
 
     if response.stop_reason == "refusal":
-        raise LLMError("Claude declined to explain this one.", 422)
+        raise Refused(refused, 422)
     if response.parsed_output is None:
-        raise LLMError("Claude's answer was incomplete. Try again.", 502)
-    return response.parsed_output
+        raise Incomplete("Claude's answer was incomplete. Try again.", 502)
+    return response
