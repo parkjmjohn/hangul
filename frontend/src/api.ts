@@ -40,6 +40,23 @@ export interface Lookup {
   example: { ko: string; en: string }
 }
 
+export interface WordIn {
+  lemma: string
+  pos: string
+  status: Status
+  meaning?: string | null
+  details?: Lookup | null
+  context?: { text_id: number; surface: string; paragraph: string; offset: number } | null
+}
+
+export interface Word {
+  id: number
+  lemma: string
+  pos: string
+  status: Status
+  meaning: string | null
+}
+
 export class ApiError extends Error {}
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
@@ -83,6 +100,7 @@ export const api = {
   },
   lookup: (surface: string, paragraph: string, offset: number, hints: string[]) =>
     request<Lookup>('/api/lookup', json('POST', { surface, paragraph, offset, hints })),
+  putWord: (word: WordIn) => request<Word>('/api/words', json('PUT', word)),
   savePosition: (id: number, position: number) =>
     request<TextSummary>(`/api/texts/${id}/position`, json('PUT', { position })),
 }
