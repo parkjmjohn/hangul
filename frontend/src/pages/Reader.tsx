@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { api, type Page, type Segment } from '../api'
 import WordPopup from '../components/WordPopup'
+import { offsetOf, paragraphText } from '../lib/segments'
 
 const SIZES = [100, 200, 300, 500, 800]
 const SIZE_KEY = 'hangul.wordsPerPage'
@@ -137,13 +138,6 @@ interface Selected {
   paragraph: string
   offset: number
 }
-
-const paragraphText = (segments: Segment[]) => segments.map((s) => s.text).join('')
-
-// Counted in Unicode characters (code points) like Python, not JavaScript's UTF-16 units,
-// so rare characters such as emoji or uncommon Hanja don't throw the position off.
-const offsetOf = (segments: Segment[], index: number) =>
-  segments.slice(0, index).reduce((n, s) => n + [...s.text].length, 0)
 
 interface SegmentProps {
   segment: Segment
