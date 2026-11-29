@@ -56,3 +56,12 @@ class FakeClient:
         if self.error:
             raise self.error
         return self.reply
+
+
+STORY = "\n\n".join(f"{n}번째 문단이다. 밥을 먹었다." for n in range(1, 101))  # 100 paragraphs, 4 words each
+
+
+def create_text(client, title="운수 좋은 날", body=STORY):
+    response = client.post("/api/texts", json={"title": title, "body": body})
+    assert response.status_code == 201, response.text
+    return response.json()
