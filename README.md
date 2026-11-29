@@ -8,6 +8,13 @@ A reading platform for heritage Korean learners who want to strengthen their Kor
 
 It runs locally on your computer and uses Claude for explanations and translations, so you need your own [Anthropic API key](https://console.anthropic.com/).
 
+## Why it helps
+Heritage speakers often understand most of what they read but have gaps: a word they half-know, a grammar ending they've heard but never learned, Hanja-based vocabulary.
+- **Words are explained in context.** Claude explains a word as it's used in *this* sentence, splits it into stem and endings, and gives a Korean definition. A dictionary only lists every meaning.
+- **You only mark what you don't know.** Finishing a page marks every word you didn't click as known, so your vocabulary is mapped as you read, not word by word.
+- **Gaps stay visible.** Unknown words are highlighted on every page, so you can see at a glance how much of a text you already know.
+- **Read what you want.** Any Korean text works: news, novels, webtoon scripts, your family's group chat.
+
 See [docs/PRODUCT.md](docs/PRODUCT.md) for what it does and [docs/PLAN.md](docs/PLAN.md) for the technical plan.
 
 ## Requirements
