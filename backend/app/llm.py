@@ -57,6 +57,10 @@ class Incomplete(LLMError):
     """Claude's answer was cut off or didn't match the expected shape."""
 
 
+class Unavailable(LLMError):
+    """A temporary problem (network, rate limit, server error): trying again later may work."""
+
+
 SYSTEM_PROMPT = """\
 You explain Korean words to a heritage speaker: they understand a lot of everyday Korean \
 but have gaps, especially in literary, older, or formal vocabulary and in grammar names.
@@ -156,9 +160,11 @@ def parse(client: anthropic.Anthropic, *, refused: str, **request):
     except (anthropic.AuthenticationError, anthropic.CredentialsError) as exc:
         raise LLMError("No valid Claude API key. Set ANTHROPIC_API_KEY in .env and restart the backend.", 503) from exc
     except anthropic.RateLimitError as exc:
-        raise LLMError("Too many requests to Claude at once. Wait a minute and try again.", 429) from exc
+        raise Unavailable("Too many requests to Claude at once. Wait a minute and try again.", 429) from exc
     except anthropic.APIConnectionError as exc:
-        raise LLMError("Couldn't reach Claude. Check your internet connection.", 503) from exc
+        raise Unavailable("Couldn't reach Claude. Check your internet connection.", 503) from exc
+    except anthropic.InternalServerError as exc:
+        raise Unavailable(f"Claude is having trouble ({exc.status_code}). Try again.", 502) from exc
     except anthropic.APIStatusError as exc:
         raise LLMError(f"Claude returned an error ({exc.status_code}). Try again.", 502) from exc
 

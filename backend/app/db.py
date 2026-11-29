@@ -54,6 +54,33 @@ MIGRATIONS = [
         UNIQUE (word_id, sentence)
     );
     """,
+    """
+    -- A Korean text made by translating an English one. Its text row holds the Korean so far.
+    CREATE TABLE translations (
+        text_id INTEGER PRIMARY KEY REFERENCES texts(id) ON DELETE CASCADE,
+        source_id INTEGER REFERENCES texts(id) ON DELETE SET NULL,  -- the English original
+        level TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'done', 'failed')),
+        guide TEXT,  -- JSON, once Claude has written it
+        conversation TEXT NOT NULL DEFAULT '[]',  -- JSON: every turn so far, sent with each batch
+        batches_done INTEGER NOT NULL DEFAULT 0,
+        batch_count INTEGER NOT NULL,
+        usage TEXT NOT NULL DEFAULT '[]',  -- JSON: token counts per call, to check caching
+        error TEXT,
+        created_at TEXT NOT NULL DEFAULT (datetime('now')),
+        updated_at TEXT NOT NULL DEFAULT (datetime('now'))
+    );
+    -- Paragraph n of the English, and of the Korean text.
+    CREATE TABLE translated_paragraphs (
+        text_id INTEGER NOT NULL REFERENCES translations(text_id) ON DELETE CASCADE,
+        n INTEGER NOT NULL,
+        batch INTEGER NOT NULL,
+        en TEXT NOT NULL,
+        ko TEXT,  -- null until translated
+        refused INTEGER NOT NULL DEFAULT 0,  -- Claude declined: the Korean text shows the English
+        PRIMARY KEY (text_id, n)
+    );
+    """,
 ]
 
 

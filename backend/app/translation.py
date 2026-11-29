@@ -7,7 +7,7 @@ choices consistent. The caller stores the conversation between calls and passes 
 """
 
 import json
-from typing import Literal
+from typing import Literal, NamedTuple
 
 import anthropic
 from pydantic import BaseModel
@@ -108,6 +108,18 @@ class Guide(BaseModel):
     tone: str
 
 
+class Started(NamedTuple):
+    guide: Guide
+    conversation: list[dict]
+    usage: dict  # token counts, to check the cache works
+
+
+class Translated(NamedTuple):
+    korean: list[str]
+    conversation: list[dict]
+    usage: dict
+
+
 class TooLong(ValueError):
     """The text is over MAX_WORDS."""
 
@@ -122,7 +134,7 @@ def system_prompt(level: str) -> str:
     return SYSTEM_PROMPT.format(level=LEVELS[level])
 
 
-def start(client: anthropic.Anthropic, level: Level, paragraphs: list[str]) -> tuple[Guide, list[dict]]:
+def start(client: anthropic.Anthropic, level: Level, paragraphs: list[str]) -> Started:
     """Begin a translation: send the whole English text and get Claude's guide to it.
 
     Returns the guide and the conversation so far, for `translate` to continue.
@@ -145,7 +157,7 @@ def start(client: anthropic.Anthropic, level: Level, paragraphs: list[str]) -> t
         output_config={"effort": "high"},  # one call that sets the rules for every batch
         cache_control={"type": "ephemeral"},
     )
-    return response.parsed_output, [*messages, _reply(response)]
+    return Started(response.parsed_output, [*messages, _reply(response)], _usage(response))
 
 
 def translate(
@@ -153,7 +165,7 @@ def translate(
     level: Level,
     history: list[dict],
     paragraphs: list[str],
-) -> tuple[list[str], list[dict]]:
+) -> Translated:
     """Translate the next batch of `paragraphs`, continuing the conversation in `history`.
 
     Returns the Korean paragraphs, in order, and the conversation with this batch and Claude's
@@ -178,7 +190,17 @@ def translate(
     got = response.parsed_output.paragraphs
     if [p.n for p in got] != list(range(1, len(paragraphs) + 1)) or any(not p.ko.strip() for p in got):
         raise Mismatch("Claude's translation didn't line up with the original paragraphs. Try again.", 502)
-    return [p.ko.strip() for p in got], [*messages, _reply(response)]
+    return Translated([p.ko.strip() for p in got], [*messages, _reply(response)], _usage(response))
+
+
+def _usage(response) -> dict:
+    usage = getattr(response, "usage", None)
+    return {
+        "input": getattr(usage, "input_tokens", 0) or 0,
+        "cache_read": getattr(usage, "cache_read_input_tokens", 0) or 0,
+        "cache_write": getattr(usage, "cache_creation_input_tokens", 0) or 0,
+        "output": getattr(usage, "output_tokens", 0) or 0,
+    }
 
 
 def _reply(response) -> dict:

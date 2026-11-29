@@ -20,7 +20,8 @@ def reply(*pairs, stop_reason="end_turn"):
         BetaThinkingBlock(type="thinking", thinking="", signature="sig-123"),
         BetaTextBlock(type="text", text=parsed.model_dump_json()),
     ]
-    return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed, content=content)
+    usage = SimpleNamespace(input_tokens=4, cache_read_input_tokens=900, cache_creation_input_tokens=50, output_tokens=120)
+    return SimpleNamespace(stop_reason=stop_reason, parsed_output=parsed, content=content, usage=usage)
 
 
 def translate(client, paragraphs=ENGLISH, history=(), level="topik4"):
@@ -64,26 +65,30 @@ class TestRequest:
 
 class TestResult:
     def test_returns_korean_in_order(self):
-        korean, _ = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1))))
+        korean = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1)))).korean
         assert korean == KOREAN
 
     def test_conversation_grows_by_this_batch_and_the_reply(self):
         earlier = [{"role": "user", "content": "earlier batch"}, {"role": "assistant", "content": "earlier reply"}]
         client = FakeClient(reply=reply(*enumerate(KOREAN, 1)))
-        _, history = translate(client, history=earlier)
+        history = translate(client, history=earlier).conversation
         assert len(history) == 4
         assert history[:3] == client.calls[0]["messages"]
         assert history[3]["role"] == "assistant"
 
     def test_reply_is_kept_whole_including_thinking(self):
-        _, history = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1))))
+        history = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1)))).conversation
         blocks = history[-1]["content"]
         assert blocks[0] == {"type": "thinking", "thinking": "", "signature": "sig-123"}
         assert blocks[1]["type"] == "text"
 
+    def test_reports_token_counts(self):
+        usage = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1)))).usage
+        assert usage == {"input": 4, "cache_read": 900, "cache_write": 50, "output": 120}
+
     def test_conversation_survives_json(self):
         """The background job stores it in the database between batches."""
-        _, history = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1))))
+        history = translate(FakeClient(reply=reply(*enumerate(KOREAN, 1)))).conversation
         assert json.loads(json.dumps(history, ensure_ascii=False)) == history
 
     def test_tricky_text_passes_through_as_data(self):
@@ -164,13 +169,13 @@ class TestStart:
         assert guide_client.calls[0]["system"] == batch_client.calls[0]["system"]
 
     def test_returns_guide_and_conversation(self):
-        guide, history = start(FakeClient(reply=guide_reply()))
+        guide, history, _ = start(FakeClient(reply=guide_reply()))
         assert guide.characters[0].korean == "애나"
         assert [m["role"] for m in history] == ["user", "assistant"]
         assert json.loads(json.dumps(history, ensure_ascii=False)) == history
 
     def test_batches_continue_after_the_guide(self):
-        _, history = start(FakeClient(reply=guide_reply()))
+        history = start(FakeClient(reply=guide_reply())).conversation
         client = FakeClient(reply=reply(*enumerate(KOREAN, 1)))
         translate(client, history=history)
         messages = client.calls[0]["messages"]
