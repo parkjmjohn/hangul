@@ -108,15 +108,17 @@ One commit each, asking before each commit.
 3b. **English → Korean:** translate an English text into a new Korean text, which then works like any other.
    - **Level:** TOPIK 1–6, or *Literary* (as a Korean novelist would write it). The picker describes each level in one line. Personalizing by your known words is left for later: early on the app has seen too few of your words to measure.
    - **Whole text up front**, as a background job: the library shows progress, and you can read the finished part while it works ahead.
-   - **One conversation per text:** batches of ~1,500 words are sent in order as turns of the same conversation, so each sees the earlier translations (consistent names, speech styles, word choices). Prompt caching makes resending the history cheap. Books too long for the context window keep a rolling window: instructions, a running name list, and the last few batches.
+   - **One conversation per text, with the whole book first:** the first turn gives Claude the whole English text and asks for a **guide**: Korean name spellings, who uses which speech level with whom, places and recurring terms, tone. Then batches of ~1,500 words follow in order as turns of the same conversation, so each sees the whole book, the guide, and the earlier translations. Prompt caching makes resending all that cheap. Translation starts right after the guide; you can view the guide anytime, and edits to it apply to batches not yet translated (sent as a new message, since earlier turns must stay unchanged).
+   - **Up to ~150,000 English words** (about 3× *The Great Gatsby*), so the whole conversation fits in Claude's context window. Longer texts show a clear message; supporting them (a fresh conversation seeded with the guide) is for later.
    - **Checks:** one Korean paragraph per English paragraph, or the batch is retried. The English is marked as text to translate, never instructions. A refused passage keeps its English with a retry button.
    - **Resumable:** progress is saved per batch, so a restart or network error picks up where it stopped.
    - Each Korean paragraph keeps its English original, revealed on click.
    - Steps:
-     1. `llm.translate`: one batch, in the conversation so far.
-     2. The background job: `POST /api/texts/{id}/translate {level}`, progress, resume.
-     3. Library: Translate button, level picker, progress bar.
-     4. Reader: show the English for a paragraph.
+     1. ✓ `translation.translate`: one batch, in the conversation so far.
+     2. The guide: the first turn, with the whole book.
+     3. The background job: `POST /api/texts/{id}/translate {level}`, progress, resume, cache hits recorded per batch.
+     4. Library: Translate button, level picker, progress, the guide.
+     5. Reader: show the English for a paragraph; a "who's who" from the guide.
 4. **Words page:** filter by status, edit meanings and notes, change status.
 5. **Review:** an FSRS queue of due cards.
    - **Korean → meaning:** reveal the answer, then grade yourself Again/Hard/Good/Easy.
